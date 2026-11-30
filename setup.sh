@@ -10,7 +10,10 @@
 #     macOS:  Homebrew dnsmasq + /etc/resolver/localhost.localdomain
 #   - local Docker registry  (localhost:5001, accessible as kind-registry:5000)
 #
-# Configuration: edit .env (all options documented there).
+# Configuration: edit .env (all options documented there), or point ENV_FILE at
+# another file to run a second cluster from the same checkout:
+#   ENV_FILE=~/clusters/other.env ./setup.sh
+# Precedence: variable set in the environment > env file > in-script default.
 #
 # Usage:
 #   ./setup.sh                            — create cluster (skip if exists) + install/upgrade all components
@@ -19,15 +22,17 @@
 # Optional flags (combine with --recreate):
 #   --clean-storage        — also wipe ${STORAGE_ROOT} for a full clean slate
 #
-# Feature toggles (set in .env):
+# Feature toggles (set in the env file):
 #   ENABLE_INGRESS=true    — install cert-manager + Gateway API + Istio + IngressClass + wildcard TLS + ServiceMonitor CRD
 #   ENABLE_REGISTRY=true   — start local kind-registry + Docker Hub mirrors + containerd no-proxy + localhost:5001 redirect
 # ---------------------------------------------------------------------------
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${SCRIPT_DIR}/load-env.sh"
+remember_caller_settings
 
-# ── Defaults (overridden by .env) ──────────────────────────────────────────────
+# ── Defaults (overridden by the env file and the environment) ──────────────────────────────────────────────
 CLUSTER_NAME="local-dev"
 LOCAL_REGISTRY_NAME="kind-registry"
 LOCAL_REGISTRY_PORT="5001"
@@ -46,22 +51,21 @@ MIRRORS=(
   "https://mirror.gcr.io"
 )
 
-# Optional feature toggles — set to "false" in .env or via env var to skip the block.
-# Using ${VAR:-default} so environment values (e.g. ENABLE_INGRESS=false ./setup.sh)
-# take precedence over the in-script defaults; .env (sourced below) overrides both.
-ENABLE_INGRESS="${ENABLE_INGRESS:-true}"   # cert-manager + Gateway API + Istio + IngressClass + wildcard TLS + ServiceMonitor CRD + DNS check
-ENABLE_REGISTRY="${ENABLE_REGISTRY:-true}" # local kind-registry container + KEP-1755 ConfigMap + Docker Hub mirrors + containerd no-proxy
-SINGLE_NODE="${SINGLE_NODE:-false}"        # true → control-plane only (no workers); false → 1 control-plane + 2 workers
+# Optional feature toggles — set to "false" in the env file or via env var to skip the block.
+ENABLE_INGRESS=true   # cert-manager + Gateway API + Istio + IngressClass + wildcard TLS + ServiceMonitor CRD + DNS check
+ENABLE_REGISTRY=true  # local kind-registry container + KEP-1755 ConfigMap + Docker Hub mirrors + containerd no-proxy
+SINGLE_NODE=false     # true → control-plane only (no workers); false → 1 control-plane + 2 workers
 
-# ── Load .env (overrides defaults above) ──────────────────────────────────────
-[[ -f "${SCRIPT_DIR}/.env" ]] && source "${SCRIPT_DIR}/.env"
+# ── Load the env file; values set in the environment win over it ──────────────
+load_env_file
 
 # ── Require macOS ─────────────────────────────────────────────────────────────
 [[ "$(uname -s)" == "Darwin" ]] || die "This script requires macOS."
 
-# ── Generate kind cluster config from kind-config.yaml + .env variables ────────
-mkdir -p "${SCRIPT_DIR}/.cache"
-KIND_CONFIG="${SCRIPT_DIR}/.cache/kind-config.yaml"
+# ── Generate kind cluster config from kind-config.yaml + env file variables ────
+# One config per cluster, so two clusters set up from one checkout do not overwrite it.
+mkdir -p "${SCRIPT_DIR}/.cache/${CLUSTER_NAME}"
+KIND_CONFIG="${SCRIPT_DIR}/.cache/${CLUSTER_NAME}/kind-config.yaml"
 export CLUSTER_NAME K8S_VERSION \
        ISTIO_HTTP_PORT ISTIO_HTTPS_PORT ISTIO_NODEPORT_HTTP ISTIO_NODEPORT_HTTPS \
        STORAGE_ROOT
@@ -218,7 +222,7 @@ if [[ "${CLUSTER_EXISTS}" == "false" ]]; then
     for port in "${ISTIO_HTTP_PORT}" "${ISTIO_HTTPS_PORT}"; do
       if lsof -nP -iTCP:"${port}" -sTCP:LISTEN >/dev/null 2>&1; then
         holder="$(lsof -nP -iTCP:"${port}" -sTCP:LISTEN -Fc 2>/dev/null | sed -n 's/^c//p' | head -1)"
-        die "Host port ${port} is already in use${holder:+ by '${holder}'}. Free it, or set ISTIO_HTTP_PORT / ISTIO_HTTPS_PORT in .env to unused ports."
+        die "Host port ${port} is already in use${holder:+ by '${holder}'}. Free it, or set ISTIO_HTTP_PORT / ISTIO_HTTPS_PORT in the env file (.env, or the file ENV_FILE names) to unused ports."
       fi
     done
     ok "Host ports ${ISTIO_HTTP_PORT}/${ISTIO_HTTPS_PORT} are free"
@@ -306,7 +310,7 @@ fi
 # restarting containerd — this is the correct method for containerd v2.
 # The MIRRORS array can be edited freely; --recreate is NOT required.
 
-# MIRRORS comes from .env (or the defaults set at the top of this script)
+# MIRRORS comes from the env file (or the defaults set at the top of this script)
 
 configure_mirrors() {
   local node="$1"

@@ -5,4 +5,5 @@ istio-*/
 
 # Local env overrides
 .env
-.env.local
+.env.*
+!.env.example

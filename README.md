@@ -32,10 +32,11 @@ Confirm these with the user before running `setup.sh`:
   [One-time setup](#one-time-setup)). `setup.sh` checks both and exits with the
   fix if either is missing.
 
-Settings live in `.env` (copy from `.env.example`). `setup.sh` assembles the
-cluster topology from `kind-config.yaml` (control-plane), `kind-ports.yaml`
-(host ports, ingress only), and `kind-worker.yaml` (each worker). Read those
-files for the exact node spec.
+Settings live in `.env` (copy from `.env.example`), or in the file `ENV_FILE`
+names (see [Several clusters from one checkout](#several-clusters-from-one-checkout)).
+`setup.sh` assembles the cluster topology from `kind-config.yaml`
+(control-plane), `kind-ports.yaml` (host ports, ingress only), and
+`kind-worker.yaml` (each worker). Read those files for the exact node spec.
 
 ---
 
@@ -196,8 +197,36 @@ ISTIO_HTTP_PORT=80
 ISTIO_HTTPS_PORT=443
 ```
 
-Precedence: **env var > `.env` > in-script default**. So you can pin a flag in
-`.env` and still override it for a one-off run via the command line.
+Precedence: **env var > env file > in-script default**. So you can pin a flag in
+`.env` and still override it for a one-off run via the command line. The env
+file is `.env` next to the scripts, unless `ENV_FILE` names another one. Every
+setting above except `MIRRORS` can be overridden this way; `MIRRORS` is an array
+and is set only in the env file.
+
+### Several clusters from one checkout
+
+Give each cluster its own env file and point `ENV_FILE` at it. `.env` stays as
+it is, and both `setup.sh` and `smoke-test.sh` read the file `ENV_FILE` names:
+
+```bash
+cp .env.example ~/clusters/fleet-manager.env   # set CLUSTER_NAME and the rest there
+ENV_FILE=~/clusters/fleet-manager.env ./setup.sh
+ENV_FILE=~/clusters/fleet-manager.env ./smoke-test.sh
+```
+
+A relative `ENV_FILE` is resolved against the current directory. If the file
+does not exist, both scripts stop with
+`ENV_FILE=<path> does not exist. Point ENV_FILE at an existing file, ...`.
+Env files named `.env.*` inside the checkout are ignored by git, except
+`.env.example`.
+
+Give each cluster its own values for the settings that clusters share:
+
+- `STORAGE_ROOT`: `./setup.sh --recreate --clean-storage` wipes everything under
+  it, so a shared directory loses the other cluster's volumes too.
+- `ISTIO_HTTP_PORT` / `ISTIO_HTTPS_PORT`, with ingress on: only one cluster can
+  hold a port (see [Custom cluster name](#custom-cluster-name)). `smoke-test.sh`
+  sends its requests to the ports the env file sets.
 
 ---
 
@@ -486,7 +515,7 @@ sudo security add-trusted-cert -d -r trustRoot \
 ## Tear down
 
 ```bash
-# Use the cluster name from your .env (default: local-dev)
+# Use the cluster name from your env file (default: local-dev)
 kind delete cluster --name local-dev
 
 # Optional — removes all persistent data
@@ -521,7 +550,7 @@ docker exec ${CLUSTER_NAME}-control-plane \
 
 | Problem | Fix |
 |---------|-----|
-| Port 80/443 already in use (ingress on) | Free the holder (`sudo lsof -nP -iTCP:80 -sTCP:LISTEN`), or set `ISTIO_HTTP_PORT` / `ISTIO_HTTPS_PORT` in `.env`. A bare cluster (`ENABLE_INGRESS=false`) does not bind these ports. |
+| Port 80/443 already in use (ingress on) | Free the holder (`sudo lsof -nP -iTCP:80 -sTCP:LISTEN`), or set `ISTIO_HTTP_PORT` / `ISTIO_HTTPS_PORT` in the env file (`.env`, or the file `ENV_FILE` names). A bare cluster (`ENABLE_INGRESS=false`) does not bind these ports. |
 | DNS not resolving | Check dnsmasq is running: `sudo brew services list \| grep dnsmasq`; flush cache: `sudo dscacheutil -flushcache && sudo killall -HUP mDNSResponder` |
 | Ingress not routing | Confirm `ingressClassName: istio` is set (not `nginx`) |
 | Istio pods pending | Ensure Docker Desktop has ≥ 4 CPU / 8 GB RAM allocated |
