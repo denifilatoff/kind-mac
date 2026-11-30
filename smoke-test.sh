@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# smoke-test.sh — Verify the kind cluster (name from .env: CLUSTER_NAME) is working correctly.
+# smoke-test.sh — Verify the kind cluster (name from the env file: CLUSTER_NAME) is working correctly.
 #
 # Tests:
 #   1. DNS wildcard resolution
@@ -11,6 +11,7 @@
 #
 # Run:
 #   ./smoke-test.sh
+#   ENV_FILE=~/clusters/other.env ./smoke-test.sh   # the cluster that env file describes
 # ---------------------------------------------------------------------------
 set -euo pipefail
 
@@ -19,8 +20,12 @@ set -euo pipefail
 unset http_proxy HTTP_PROXY https_proxy HTTPS_PROXY all_proxy ALL_PROXY
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${SCRIPT_DIR}/load-env.sh"
+remember_caller_settings
 CLUSTER_NAME="local-dev"
-[[ -f "${SCRIPT_DIR}/.env" ]] && source "${SCRIPT_DIR}/.env"
+ISTIO_HTTP_PORT=80
+ISTIO_HTTPS_PORT=443
+load_env_file
 NS="smoke-test"
 PASS=0
 FAIL=0
@@ -152,7 +157,7 @@ log "2. Gateway API HTTPRoute — HTTP (port 80)"
 
 HTTP_BODY=""
 for i in $(seq 1 30); do
-  HTTP_BODY=$(kcurl -s -4 --max-time 3 http://echo.localhost.localdomain/ 2>/dev/null || echo "")
+  HTTP_BODY=$(kcurl -s -4 --max-time 3 "http://echo.localhost.localdomain:${ISTIO_HTTP_PORT}/" 2>/dev/null || echo "")
   [[ "${HTTP_BODY}" == *"hello-from-kind"* ]] && break
   sleep 2
 done
@@ -179,13 +184,13 @@ info "HTTPRoute accepted: ${ROUTE_STATUS:-unknown}"
 
 HTTPS_BODY=""
 for i in $(seq 1 30); do
-  HTTPS_BODY=$(kcurl -sk -4 --max-time 3 https://echo.localhost.localdomain/ 2>/dev/null || echo "")
+  HTTPS_BODY=$(kcurl -sk -4 --max-time 3 "https://echo.localhost.localdomain:${ISTIO_HTTPS_PORT}/" 2>/dev/null || echo "")
   [[ "${HTTPS_BODY}" == *"hello-from-kind"* ]] && break
   sleep 2
 done
 
 if [[ "${HTTPS_BODY}" == *"hello-from-kind"* ]]; then
-  CERT_CN=$(kcurl -sk -4 -v https://echo.localhost.localdomain/ 2>&1 \
+  CERT_CN=$(kcurl -sk -4 -v "https://echo.localhost.localdomain:${ISTIO_HTTPS_PORT}/" 2>&1 \
     | grep -i "subject:" | head -1 || true)
   pass "HTTPS → 'hello-from-kind'"
   info "TLS: ${CERT_CN}"
