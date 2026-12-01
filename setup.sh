@@ -339,7 +339,7 @@ UNIT
   # Build the TOML content here to avoid quoting issues inside docker exec "..."
   local dockerio_toml
   dockerio_toml='server = "https://registry-1.docker.io"'$'\n'
-  for m in "${MIRRORS[@]}"; do
+  for m in ${MIRRORS[@]+"${MIRRORS[@]}"}; do
     dockerio_toml+='[host."'"${m}"'"]'$'\n'
     dockerio_toml+='  capabilities = ["pull", "resolve"]'$'\n\n'
   done
