@@ -7,7 +7,9 @@
       # Istio gateway-istio (NodePort) — handles HTTPRoute, Ingress, and VirtualService
       - containerPort: ${ISTIO_NODEPORT_HTTP}
         hostPort: ${ISTIO_HTTP_PORT}
+        listenAddress: "${ISTIO_LISTEN_ADDRESS}"
         protocol: TCP
       - containerPort: ${ISTIO_NODEPORT_HTTPS}
         hostPort: ${ISTIO_HTTPS_PORT}
+        listenAddress: "${ISTIO_LISTEN_ADDRESS}"
         protocol: TCP

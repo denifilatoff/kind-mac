@@ -6,7 +6,7 @@
 # The env file is ${ENV_FILE} when it is set, otherwise .env next to the scripts,
 # so one checkout can drive several clusters, each from its own env file:
 #
-#   ENV_FILE=~/clusters/fleet-manager.env ./setup.sh
+#   ENV_FILE=~/clusters/other.env ./setup.sh
 #
 # A script uses it in this order:
 #   source "${SCRIPT_DIR}/load-env.sh"
@@ -21,7 +21,7 @@ KIND_MAC_SETTINGS=(
   CLUSTER_NAME K8S_VERSION SINGLE_NODE ENABLE_INGRESS ENABLE_REGISTRY
   LOCAL_REGISTRY_NAME LOCAL_REGISTRY_PORT STORAGE_ROOT
   ISTIO_VERSION GATEWAY_API_VERSION CERT_MANAGER_VERSION
-  ISTIO_HTTP_PORT ISTIO_HTTPS_PORT ISTIO_NODEPORT_HTTP ISTIO_NODEPORT_HTTPS
+  ISTIO_LISTEN_ADDRESS ISTIO_HTTP_PORT ISTIO_HTTPS_PORT ISTIO_NODEPORT_HTTP ISTIO_NODEPORT_HTTPS
 )
 
 # Records the settings the caller set to a non-empty value, as shell assignments.

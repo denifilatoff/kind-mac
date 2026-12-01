@@ -41,6 +41,7 @@ GATEWAY_API_VERSION="v1.2.1"
 CERT_MANAGER_VERSION="v1.16.2"
 STORAGE_ROOT="/var/local-path-provisioner"
 K8S_VERSION="v1.35.0"
+ISTIO_LISTEN_ADDRESS="127.0.0.1"
 ISTIO_HTTP_PORT=80
 ISTIO_HTTPS_PORT=443
 ISTIO_NODEPORT_HTTP=30080
@@ -67,7 +68,7 @@ load_env_file
 mkdir -p "${SCRIPT_DIR}/.cache/${CLUSTER_NAME}"
 KIND_CONFIG="${SCRIPT_DIR}/.cache/${CLUSTER_NAME}/kind-config.yaml"
 export CLUSTER_NAME K8S_VERSION \
-       ISTIO_HTTP_PORT ISTIO_HTTPS_PORT ISTIO_NODEPORT_HTTP ISTIO_NODEPORT_HTTPS \
+       ISTIO_LISTEN_ADDRESS ISTIO_HTTP_PORT ISTIO_HTTPS_PORT ISTIO_NODEPORT_HTTP ISTIO_NODEPORT_HTTPS \
        STORAGE_ROOT
 # Control-plane node is always present. Append the host port mappings only when
 # ingress is enabled (they forward to the gateway-istio NodePort, which exists

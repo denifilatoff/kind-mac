@@ -27,7 +27,10 @@ Confirm these with the user before running `setup.sh`:
   workers. Set it to `true` for a lighter control-plane-only cluster.
 - **Free ports.** With ingress on, host ports 80/443 must be free — another kind
   cluster or a local web server can hold them. `setup.sh` checks first and exits
-  naming the holder; override with `ISTIO_HTTP_PORT` / `ISTIO_HTTPS_PORT`.
+  naming the holder; override with `ISTIO_HTTP_PORT` / `ISTIO_HTTPS_PORT`. The
+  ports listen on `127.0.0.1` only (`ISTIO_LISTEN_ADDRESS`), so the cluster's
+  services are not reachable from other machines; set `0.0.0.0` to publish them
+  on every interface. A change takes effect with `--recreate`.
 - **One-time host setup.** DNS and the storage directory must exist (see
   [One-time setup](#one-time-setup)). `setup.sh` checks both and exits with the
   fix if either is missing.
@@ -193,6 +196,7 @@ SINGLE_NODE=false      # true → control-plane only (no workers)
 
 # Ingress host ports — bound only when ENABLE_INGRESS=true.
 # Change these to run a second cluster alongside one that already holds 80/443.
+ISTIO_LISTEN_ADDRESS=127.0.0.1   # 0.0.0.0 publishes the ports on every interface
 ISTIO_HTTP_PORT=80
 ISTIO_HTTPS_PORT=443
 ```
@@ -209,9 +213,9 @@ Give each cluster its own env file and point `ENV_FILE` at it. `.env` stays as
 it is, and both `setup.sh` and `smoke-test.sh` read the file `ENV_FILE` names:
 
 ```bash
-cp .env.example ~/clusters/fleet-manager.env   # set CLUSTER_NAME and the rest there
-ENV_FILE=~/clusters/fleet-manager.env ./setup.sh
-ENV_FILE=~/clusters/fleet-manager.env ./smoke-test.sh
+cp .env.example ~/clusters/other.env   # set CLUSTER_NAME and the rest there
+ENV_FILE=~/clusters/other.env ./setup.sh
+ENV_FILE=~/clusters/other.env ./smoke-test.sh
 ```
 
 A relative `ENV_FILE` is resolved against the current directory. If the file
