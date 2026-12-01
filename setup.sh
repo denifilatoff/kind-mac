@@ -39,6 +39,8 @@ LOCAL_REGISTRY_PORT="5001"
 ISTIO_VERSION="1.23.3"
 GATEWAY_API_VERSION="v1.2.1"
 CERT_MANAGER_VERSION="v1.16.2"
+# Release of qubership-monitoring-operator whose ServiceMonitor CRD is applied.
+MONITORING_CRDS_VERSION="v0.88.1"
 STORAGE_ROOT="/var/local-path-provisioner"
 K8S_VERSION="v1.35.0"
 ISTIO_LISTEN_ADDRESS="127.0.0.1"
@@ -431,8 +433,8 @@ ok "local-path-provisioner configured (storage root: ${STORAGE_ROOT})"
 
 if [[ "${ENABLE_INGRESS}" == "true" ]]; then
 
-log "Installing ServiceMonitor CRD"
-kubectl_apply_url https://github.com/Netcracker/qubership-monitoring-operator/raw/refs/heads/main/charts/qubership-monitoring-crds/crds/monitoring.coreos.com_servicemonitors.yaml
+log "Installing ServiceMonitor CRD from qubership-monitoring-operator ${MONITORING_CRDS_VERSION}"
+kubectl_apply_url "https://github.com/Netcracker/qubership-monitoring-operator/raw/refs/tags/${MONITORING_CRDS_VERSION}/charts/qubership-monitoring-crds/crds/monitoring.coreos.com_servicemonitors.yaml"
 
 # ── cert-manager ───────────────────────────────────────────────────────────
 

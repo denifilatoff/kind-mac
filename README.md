@@ -176,6 +176,7 @@ CLUSTER_NAME=local-dev
 K8S_VERSION=v1.35.0
 ISTIO_VERSION=1.23.3
 CERT_MANAGER_VERSION=v1.16.2
+MONITORING_CRDS_VERSION=v0.88.1   # qubership-monitoring-operator release of the ServiceMonitor CRD
 STORAGE_ROOT=/var/local-path-provisioner
 LOCAL_REGISTRY_PORT=5001
 
